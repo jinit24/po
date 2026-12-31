@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.agent-id
+node_modules/
+Poochho.html

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbfaf6">
+<title>Poochho — AI phone assistant</title>
+<link rel="icon" href="data:,">
+<style>/* styles */</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0">
+<defs>
+<symbol id="phone" viewBox="0 0 24 24"><path d="m6 3 3 5-2 3c1 2.2 3.8 5 6 6l3-2 5 3-.5 3c-.2 1-2 1.5-4 1C10 21 3 14 2 7.5c-.5-2 0-3.8 1-4Z" transform="translate(1,-1)"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3H3v12h1"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="jain" viewBox="0 0 24 24"><path d="M2 12h20c0 5-4 9-10 9S2 17 2 12Zm4-3C4 6 8 6 6 3m6 6c-2-3 2-3 0-6m6 6c-2-3 2-3 0-6"/></symbol>
+<symbol id="vegan" viewBox="0 0 24 24"><path d="M7 18C-2 6 15 6 21 3c1 12-5 20-14 15Zm-4 4 12-12"/></symbol>
+<symbol id="repair" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2m-3-13h4"/></symbol>
+<symbol id="custom" viewBox="0 0 24 24"><path d="m3 21 1-5L17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1ZM15 5l4 4"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</defs>
+</svg>
+<header><div class="wrap nav">
+<div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Poochho</div>
+<div class="navRight"><span id="mode">Preview mode</span><button id="settings"><svg><use href="#gear"/></svg>Call setup</button></div>
+</div></header>
+<main class="wrap">
+<div class="intro"><h1>What should I ask?</h1><span id="localTime"></span></div>
+<nav aria-label="Call templates" id="presets"></nav>
+<div class="grid">
+<section class="form card">
+<div class="row"><h2>Call details</h2><button id="reset" class="link">Reset template</button></div>
+<div class="pair">
+<label>Business name <small>optional</small><input id="business" type="text" maxlength="80" placeholder="e.g. Lotus Kitchen" autocomplete="off"></label>
+<label>Phone number<div class="number"><span>+91</span><input id="phoneInput" type="tel" placeholder="10-digit number" maxlength="21" autocomplete="off"></div></label>
+</div>
+<fieldset><legend>Start in <small>Follows the other person’s language</small></legend><div id="languages" class="languages"></div></fieldset>
+<div class="row questionHead"><h3>Questions</h3><button id="add" class="link">＋ Add question</button></div>
+<div id="questions"></div>
+<div id="error" role="alert"></div>
+<button id="review" class="primary">Review call <svg><use href="#arrow"/></svg></button>
+<p class="fine" id="note">Preview only. No calls will be placed.</p>
+</section>
+<aside>
+<section class="preview card">
+<div class="row"><span class="eyebrow">Call preview</span><span class="tag" id="langTag">Hinglish</span></div>
+<svg class="art" viewBox="0 0 410 126" role="img" aria-label="Telephone receiver surrounded by sound waves">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path id="waves" stroke="#84b39e" stroke-width="3"/>
+<path d="M178 83c8 20 40 30 62 30 23 0 47-10 60-7 10 3 7 12-3 11-17-2-8-18 15-16 21 2 42 10 67 1" stroke="#f4c393" stroke-width="2.8"/>
+<g transform="rotate(-17 205 62)">
+<path d="M140 71C134 17 268 12 270 71l-3 15-31-1-3-21c-4-12-52-11-56 0l-3 21-32 1Z" stroke="#112f29" fill="#f79a60" stroke-width="2.8"/>
+<path d="M148 60c10-28 108-36 114 2" stroke="#ffcd9d" stroke-width="4"/>
+<rect x="136" y="71" width="43" height="20" rx="7" fill="#ffb277" stroke="#112f29" stroke-width="2.8"/>
+<rect x="231" y="71" width="43" height="20" rx="7" fill="#ffb277" stroke="#112f29" stroke-width="2.8"/>
+<path d="M143 78h28m68 0h28" stroke="#ffe6bd" stroke-width="3"/>
+</g>
+<path d="m128 38-10-7m17 0-3-12m126-7 7-8m0 16 13-3" stroke="#fce6aa" stroke-width="3.2"/>
+<path d="M202 75q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11ZM284 38q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z" fill="#fce6aa"/>
+</g>
+</svg>
+<p class="caption">Opening line</p>
+<p id="introLine"></p>
+<div class="divider"></div>
+<p class="caption">After they agree</p><p id="first"></p>
+<button id="script" class="script"><svg><use href="#copy"/></svg>View &amp; copy script</button>
+</section>
+<section class="sample card">
+<div class="player"><button id="play" aria-label="Play English sample"><span></span></button>
+<div class="track"><div class="row"><strong>Jain food example</strong><span id="seconds">0:38</span></div>
+<input type="range" value="0" min="0" max="38.46" step=".05" id="seek" aria-label="Sample position"></div></div>
+<p>English · Simulated call · Sample voices</p>
+<audio id="audio" preload="metadata" src="data:audio/mpeg;base64,AUDIO_DATA"></audio>
+</section>
+<button id="previous" class="link" hidden>View latest call</button>
+</aside>
+</div></main>
+<dialog id="modal" aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Close"><svg><use href="#x"/></svg></button></div><div id="content"></div></dialog>
+<script>/* script */</script>
+</body></html>
