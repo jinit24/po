@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { health } from './health.mjs';
 import { config, isId, bolna } from './bolna.mjs';
 import { callBody, indianNumber } from './agent.mjs';
 
@@ -29,8 +30,9 @@ export function report(data) {
   }
   return out;
 }
-export function server(settings,api=bolna) {
+export function server(settings,api=bolna,check=health,now=Date.now) {
   const html=render().replace('<html lang="en">','<html lang="en" data-server="yes">'), session=randomUUID(), currentMode=mode(settings);
+  const attempts=new Map();
   let active=null, last=null, locked=false, ticket=randomUUID();
   return createServer(async (req,res)=>{
     const host='127.0.0.1:'+req.socket.localPort;
@@ -58,8 +60,12 @@ export function server(settings,api=bolna) {
     if (req.method==='GET' && req.url==='/') return send(200,html);
     if (req.headers['x-poochho']!=='1') return fail(403,'Open the local app.');
     if (req.method==='GET' && req.url==='/config')
-      return send(200,{mode:currentMode,session,ticket,active:active?.id,previous:last?.id});
+      return send(200,{mode:currentMode,alternate:isId(settings.alt),session,ticket,active:active?.id,previous:last?.id});
     if (req.headers['x-session']!==session) return fail(403,'Reload this page.');
+    if (req.method==='GET' && req.url==='/health') {
+      try {return send(200,await check(settings));}
+      catch(e) {return fail(502,e.message);}
+    }
     if (req.method==='GET' && req.url==='/status') {
       const record=active??last;
       if (!record) return fail(404,'No call in this session.');
@@ -83,16 +89,32 @@ export function server(settings,api=bolna) {
         if (raw.length>5000) return fail(413,'Request too large.');
       }
       input=JSON.parse(raw);
-      body=callBody(input.draft,settings.id,settings.from);
+      const id=input.alternate===true ? settings.alt : settings.id;
+      if (!isId(id)) return fail(400,'Selected voice is not configured.');
+      body=callBody(input.draft,id,settings.from);
     } catch(e) { return fail(400,e instanceof SyntaxError?'Invalid JSON.':e.message); }
     const to=body.recipient_phone_number;
     if (currentMode==='test' && to!==settings.test) return fail(403,'Test mode only allows your verified TEST_NUMBER.');
     if (to===settings.from) return fail(400,'Caller ID and recipient must be different.');
     if (input.confirm!==to || input.consent!==true) return fail(400,'Review the exact destination first.');
     if (locked || active || input.ticket!==ticket) return fail(409,'Check the current call and reload before trying again.');
+    const businessCall=currentMode==='business' && to!==settings.test;
+    const at=now();
+    if (businessCall) {
+      const hour=new Date(at+19800000).getUTCHours();
+      if (hour<9 || hour>=21) return fail(403,'Business calling hours are 9 am to 9 pm IST.');
+      for(const [key,time] of attempts) if(at-time>=86400000)attempts.delete(key);
+      if (attempts.has(to)) return fail(409,'Already attempted this business in the past 24 hours.');
+    }
     locked=true;
     ticket=randomUUID();
     try {
+      if (businessCall) {
+        const report=await check(settings);
+        if (report.enabled && (report.flagged || !report.active))
+          return fail(403,'Vobiz reports a flagged or inactive caller ID. Pause and contact support.');
+        attempts.set(to,at);
+      }
       const data=await api(settings.key,'/call',body);
       if (!isId(data.execution_id)) throw Error('Missing call ID. Check your Bolna dashboard.');
       active={id:data.execution_id};

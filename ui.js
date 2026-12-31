@@ -12,6 +12,7 @@ function action(label,fn,cls='link'){
   return btn;
 }
 const modal=el('modal'), content=el('content');
+let alternate=false;
 let kind='jain',lang=2, edits={}, cfg={mode:'demo'}, pending=false, callId, timer, lastResult;
 const topic=()=>presets[kind];
 const questions=()=>edits[kind]??topic().questions[lang];
@@ -88,8 +89,28 @@ el('close').onclick=()=>modal.close();
 modal.onclick=e=>{if(e.target===modal && (e.clientX<modal.offsetLeft || e.clientX>modal.offsetLeft+modal.offsetWidth))modal.close();};
 function explain(text){content.append(make('p',text));}
 function section(text){content.append(make('strong',text));}
+function chooseVoice(value){
+  alternate=value;
+  el('priya').setAttribute('aria-pressed',!value);
+  el('kavya').setAttribute('aria-pressed',value);
+}
+el('priya').onclick=()=>chooseVoice(false);
+el('kavya').onclick=()=>chooseVoice(true);
 function setup(){
   openBox('Call setup');
+  if(cfg.session){
+    section('Caller ID');
+    const status=make('p');
+    content.append(action('Check Vobiz number',async ()=>{
+      status.textContent='Checking…';
+      try {
+        const result=await api('/health');
+        status.textContent=!result.enabled?'Optional check is off. See README.md for the direct Vobiz account settings.':
+          result.flagged?'Flagged by Vobiz. Pause calling and request a review.':
+          !result.active?'Number inactive. Contact Vobiz.':'Active. Vobiz reports no spam flag. Other networks can differ.';
+      }catch(e){status.textContent=e.message;}
+    }),status);
+  }
   section('Try it without code');
   explain('Choose a template, edit the questions, then open “View & copy script”. In Bolna, create a voice agent and paste the welcome message and system prompt into their own fields. Choose English to start, enable Hindi, select Vobiz for calling and use your own verified number for the first test.');
   const link=make('a','Open Bolna dashboard ↗');
@@ -150,6 +171,7 @@ function review(){
     content.append(action('View & copy script',showScript,'primary'),action('Set up live calls',setup,'primary'));
     return;
   }
+  if (cfg.alternate)explain('Voice · '+(alternate?'Kavya':'Priya'));
   const confirm=make('input');confirm.type='checkbox';
   const label=make('label');
   label.append(confirm,'I have permission to place this AI call and meet applicable calling and recording rules. I accept provider charges.');
@@ -158,7 +180,7 @@ function review(){
     pending=true;send.disabled=true;
     sync();showStatus();
     try {
-      const result=await api('/dial',{draft:d,ticket:cfg.ticket,confirm:to,consent:true});
+      const result=await api('/dial',{draft:d,alternate,ticket:cfg.ticket,confirm:to,consent:true});
       cfg.ticket=result.ticket;
       callId=result.id;
       lastResult={id:callId,status:'queued'};
@@ -185,6 +207,7 @@ async function api(path,data){
 }
 function sync(){
   const mode=cfg.mode;
+  el('voiceChoice').hidden=!cfg.alternate || mode==='demo';
   el('mode').textContent=({demo:'Preview mode',test:'Test calls only',business:'Business calls on'})[mode];
   el('mode').classList.toggle('on',mode!=='demo');
   el('note').textContent=({demo:'Preview only. Automated calling is off.',test:'Live test · Only your configured number can be called.',business:'Live calling · You’ll confirm the number before dialing.'})[mode];
@@ -240,7 +263,7 @@ for(const event of ['play','pause','ended'])audio.addEventListener(event,()=>{
 });
 audio.ontimeupdate=()=>{
   seek.value=audio.currentTime;
-  el('seconds').textContent='0:'+String(Math.floor(audio.currentTime || 38)).padStart(2,'0');
+  el('seconds').textContent='0:'+String(Math.floor(audio.currentTime || 37)).padStart(2,'0');
 };
 seek.oninput=()=>{audio.currentTime=Number(seek.value);};
 el('waves').setAttribute('d',Array.from({length:17},(_,i)=>{

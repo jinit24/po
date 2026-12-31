@@ -4,6 +4,9 @@ export function config() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const env=process.env;
   return {
+    vobizId: env.VOBIZ_AUTH_ID?.trim(),
+    vobizToken: env.VOBIZ_AUTH_TOKEN?.trim(),
+    alt: env.BOLNA_ALT_ID?.trim() || (existsSync('.alternate-id') ? readFileSync('.alternate-id','utf8').trim() : ''),
     key: env.BOLNA_API_KEY?.trim(),
     id: env.BOLNA_AGENT_ID?.trim() || (existsSync('.agent-id') ? readFileSync('.agent-id','utf8').trim() : ''),
     provider: env.BOLNA_PROVIDER?.trim() || 'vobiz',

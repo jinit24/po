@@ -37,6 +37,7 @@
 <label>Phone number<div class="number"><span>+91</span><input id="phoneInput" type="tel" placeholder="10-digit number" maxlength="21" autocomplete="off"></div></label>
 </div>
 <fieldset><legend>Start in <small>Follows the other person’s language</small></legend><div id="languages" class="languages"></div></fieldset>
+<fieldset id="voiceChoice" hidden><legend>Live voice</legend><div class="languages"><button aria-pressed="true" id="priya">Priya</button><button aria-pressed="false" id="kavya">Kavya</button></div></fieldset>
 <div class="row questionHead"><h3>Questions</h3><button id="add" class="link">＋ Add question</button></div>
 <div id="questions"></div>
 <div id="error" role="alert"></div>
@@ -69,8 +70,8 @@
 </section>
 <section class="sample card">
 <div class="player"><button id="play" aria-label="Play English sample"><span></span></button>
-<div class="track"><div class="row"><strong>Jain food example</strong><span id="seconds">0:38</span></div>
-<input type="range" value="0" min="0" max="38.46" step=".05" id="seek" aria-label="Sample position"></div></div>
+<div class="track"><div class="row"><strong>Jain food example</strong><span id="seconds">0:37</span></div>
+<input type="range" value="0" min="0" max="36.96" step=".05" id="seek" aria-label="Sample position"></div></div>
 <p>English · Simulated call · Sample voices</p>
 <audio id="audio" preload="metadata" src="data:audio/mpeg;base64,AUDIO_DATA"></audio>
 </section>
