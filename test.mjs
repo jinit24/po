@@ -128,3 +128,57 @@ test('only configured Tailscale login and origin may use the mobile proxy',async
   assert.equal((await get('/config',{...base,'Tailscale-User-Login':'other'})).status,403);
   assert.equal((await get('/config',{...base,'Tailscale-User-Login':'owner'})).status,200);
 });
+
+test('short, responsive prompts for each type of conversation',()=>{
+  for(const kind of ['jain','vegan','repair']){
+    const q=presets[kind].questions[2];
+    assert.ok(q.every(s=>s.split(' ').length<=12));
+    const d={...draft,kind,questions:q};
+    assert.ok(fields(d).opening_line.includes('recorded?'));
+    assert.doesNotMatch(fields(d).inquiry_questions,/1\. /);
+    assert.match(plainPrompt(d),/skip those questions/);
+    assert.match(plainPrompt(d),/one short question/);
+  }
+  assert.match(plainPrompt(draft),/बिना अदरक/);
+  assert.ok(fields({...draft,questions:[...draft.questions,'Can I order at lunch?']}));
+});
+test('speech-to-speech keeps Vobiz, natural turn detection and a single language-aware prompt',()=>{
+  const a=agentConfig('vobiz','Marin'),task=a.agent_config.tasks[0];
+  assert.deepEqual(task.toolchain,{execution:'parallel',pipelines:[['s2s']]});
+  const t=task.tools_config;
+  assert.equal(t.input.provider,'vobiz');assert.equal(t.output.provider,'vobiz');
+  assert.deepEqual(Object.keys(t).sort(),['input','output','s2s']);
+  assert.equal(t.s2s.provider,'openai_realtime');
+  assert.equal(t.s2s.provider_config.turn_detection_type,'semantic_vad');
+  assert.equal(t.s2s.provider_config.voice,'marin');
+  assert.equal(t.s2s.provider_config.language,undefined);
+  assert.deepEqual(Object.keys(a.composition_by_language),['en']);
+  assert.equal(task.task_config.call_terminate,150);
+  for(const lang of [0,1,2]){
+    const d={...draft,lang};
+    const b=callBody(d,id,settings.from,'Marin');
+    assert.equal(b.agent_data,undefined);
+    assert.equal(b.user_data.opening_line,fields(d).opening_line);
+    assert.match(plainPrompt(d,true),/Switch languages directly/);
+    assert.doesNotMatch(plainPrompt(d,true),/switch_language/);
+    for(const node of a.composition_by_language.en){
+      if(node.type==='variable') assert.ok(b.user_data[node.name]);
+    }
+  }
+});
+test('a standalone realtime agent uses only its configured server-side ID',async t=>{
+  const only={...settings,realtime:alt,id:'',alt:''};
+  const {get,post,requests}=await harness(t,only);
+  const cfg=await (await get('/config')).json();
+  assert.equal(cfg.mode,'test');
+  assert.deepEqual(cfg.voices,['marin']);
+  assert.ok(!JSON.stringify(cfg).includes(alt));
+  assert.equal((await post({voice:'priya'})).status,400);
+  assert.equal((await post({voice:'toString'})).status,400);
+  assert.equal((await post({voice:'marin',draft:{...draft,phone:'+917000000000'}})).status,403);
+  assert.equal(requests.length,0);
+  assert.equal((await post({voice:'marin'})).status,202);
+  assert.equal(requests[0].b.agent_id,alt);
+  assert.equal(requests[0].b.agent_data,undefined);
+  assert.equal(requests[0].b.retry_config.enabled,false);
+});

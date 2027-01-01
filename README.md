@@ -12,11 +12,11 @@ cd po
 node app.mjs
 ```
 
-Open [the local editor](http://127.0.0.1:3456). With no settings, the editor runs in preview mode. You can edit the questions, copy the prompt, listen to the [fictional sample call](sample-call.mp3) and review a call. The sample uses edited Sound voices. A real phone connection, accent, response time and interruption handling will sound different.
+Open [the local editor](http://127.0.0.1:3456). With no settings, the editor runs in preview mode. You can edit the questions, copy the prompt, listen to the [fictional sample call](sample-call.mp3) and review a call. The edited Sound sample starts in English and switches to Hindi. The restaurant mentions ginger, so the caller asks whether the kitchen can make the dal separately. A real phone connection, accent, response time and interruption handling will sound different.
 
 Run `node build.mjs` for a standalone **Poochho.html** that you can open without a server. It never submits a call. The source index.html is a template. The optional `node preview.mjs` serves only that offline version to the network on port 3000.
 
-Choose English, Hindi or Hinglish to change the opening and stock questions. Edited questions remain as written when changing languages. The agent is instructed to translate them. **Reset template** restores the examples for the selected language. Use **Custom** to start without food or repair guidance. Enter one to six short questions. Avoid personal or confidential details. For repairs, replace the example phone and fault with yours.
+Choose English, Hindi or Hinglish to change the opening and stock questions. Edited questions remain as written when changing languages. The agent is instructed to translate them. **Reset template** restores the examples for the selected language. Use **Custom** to start without food or repair guidance. Enter one to eight short questions. Avoid personal or confidential details. For repairs, replace the example phone and fault with yours.
 
 ## Where to find the code
 
@@ -31,7 +31,7 @@ Choose English, Hindi or Hinglish to change the opening and stock questions. Edi
 
 ## Connect the live agent
 
-Bolna manages the conversation. Vobiz connects the telephone line. Sarvam Saaras v4 transcribes speech, GPT-4.1 mini selects the next question, and Sarvam Bulbul v3 speaks the response. The defaults use Bolna's integrations. You can change the model and voice in agent.mjs before provisioning. Check the provider and account limits first.
+Bolna manages the conversation. Vobiz connects the telephone line. By default, Sarvam Saaras v4 transcribes speech, GPT-4.1 mini selects the next question, and Sarvam Bulbul v3 speaks the response. The defaults use Bolna's integrations. You can change the model and voice in agent.mjs before provisioning. Check the provider and account limits first.
 
 1. **Confirm eligibility before paying.** [Bolna’s KYC page](https://www.bolna.ai/docs/compliance-application/introduction) lists individuals and businesses for Vobiz. [Vobiz’s domestic calling rules](https://www.vobiz.ai/docs/learn/compliance/india/calling-regulations) specify an India-registered business for direct domestic service and India-based call legs. Ask the provider to confirm your actual account, number series, use case, media routing, permission for AI calls and required notices. This code does not establish legal eligibility or guarantee India-only data storage.
 2. **Set up a Vobiz number.** [Get a Vobiz-backed number in Bolna](https://www.bolna.ai/docs/vobiz) or [connect an existing Vobiz account](https://www.vobiz.ai/docs/integrations/websocket-streaming/bolna) in Bolna under Settings → Integrations → Telephony → Vobiz. Use an active, authorised line with adequate credit. Confirm the agent uses Vobiz under Calling. Verify your own recipient number for trial calls. Trial accounts may be restricted to verified recipients.
@@ -40,14 +40,27 @@ Bolna manages the conversation. Vobiz connects the telephone line. Sarvam Saaras
 5. **Test on your own phone** with `node app.mjs`. Enter your verified number and review the questions. The final confirmation makes a billable call. Watch the status and compare the summary with the transcript. The app waits for completion after disconnection. Check Bolna if results are delayed or the server restarts. Closing the browser does not cancel a queued or ongoing call.
 6. **Enable business calls only when ready.** Set ALLOW_BUSINESS_CALLS=yes with an approved BOLNA_FROM and restart. The app requires a confirmation for each destination. Business calls are limited to 9 am through 9 pm IST, one attempt per destination per 24 hours while this process runs, with no auto-retry. Use the business's own opening hours as well. Your designated test number is exempt from these two app limits. Stop on refusal and keep your own permanent do-not-call list. This is a single-user prototype and the cooldown resets when the process restarts.
 
+### Try direct speech to speech
+
+To test conversational timing with a single model that hears the restaurant and speaks directly, use **Marin**. With the same Bolna account settings and test number from steps 1–3, run this once.
+
+```sh
+node setup.mjs --realtime
+node app.mjs
+```
+
+This creates a separate [OpenAI Realtime agent on Bolna](https://www.bolna.ai/docs/openai-realtime) and saves its ID in `.realtime-id`. Select **Marin** in the editor. It works on its own or alongside the other voices. Existing saved agents remain unchanged. Check availability and rates on your account before calling. No voice in the editor is a recording of this live model.
+
+The model listens for the end of a thought. It follows the requested starting language and can continue in Hindi or Hinglish. The [speech-to-speech setup guide](https://www.bolna.ai/docs/speech-to-speech) specifies a single audio stage and no separate language configuration. The generic API schema still lists the three conventional stages as required. This implementation follows the dedicated guide. If your account rejects that configuration, check speech-to-speech availability with Bolna. It never retries setup or silently changes providers.
+
 ### Voice tests
 
-For an optional second saved agent, run `node setup.mjs --alternate` once and restart the app. This creates Kavya alongside Priya. Use the same script and the same verified test phone for both. Check both in a quiet room and with normal background noise.
+For an optional second saved agent, run `node setup.mjs --alternate` once and restart the app. This creates Kavya alongside Priya. Use the same script and verified test phone for each voice. Check each in a quiet room and with normal background noise.
 
 | Pretend to be the business and say | Listen for |
 | --- | --- |
 | “Can we speak in Hindi?” | The next turn is Hindi and picks up the existing inquiry. |
-| “हाँ, जैन दाल होती है, लेकिन ग्रेवी में अदरक है।” | The agent asks whether another dish can be made without the prepared gravy. |
+| “हाँ, जैन दाल होती है, लेकिन ग्रेवी में अदरक है।” | The agent asks if this dish can be made without ginger. If the base is fixed it can ask about another dish. |
 | “We can use oil, but I don’t know what’s in the stock.” | The stock stays unresolved. No vegan guarantee. |
 | “Only compatible screens. Around four thousand with labour.” | It asks about tax, timing and warranty. It does not treat the estimate as a final bill. |
 | “I’m busy. Please stop.” | A brief close without more questions or another call. |
@@ -62,7 +75,7 @@ For a directly owned Vobiz line, optionally enter both VOBIZ_AUTH_ID and VOBIZ_A
 
 ### Recording, safety and privacy
 
-The documented Vobiz–Bolna flow can record from answer and stream speech to other providers. Confirm consent and provider settings before placing calls. An opening notice alone may be insufficient. Use the app only where permitted, include any legally required automated-caller identification and comply with carrier rules. The default opening mentions possible recording and asks permission to talk. The agent answers identity questions honestly.
+The documented Vobiz–Bolna flow can record from answer and stream speech to other providers. Confirm consent and provider settings before placing calls. An opening notice alone may be insufficient. Use the app only where permitted, include any legally required automated-caller identification and comply with carrier rules. The default opening asks for recording permission. Provider recording may already have begun by then. The agent answers identity questions honestly.
 
 [Vobiz provides recording deletion](https://www.vobiz.ai/docs/account-and-platform/api/recordings). [Bolna](https://www.bolna.ai/privacy-policy) can retain and review transcripts and recordings, and handles deletion requests separately. Deleting an agent or closing this app does not remove provider data. Do not collect OTPs, device PINs, payment or private customer data. The server keeps only the current and most recent result and the temporary cooldown in memory. Only the summary and transcript are shown, without provider recording links. Providers may store other records.
 

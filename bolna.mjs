@@ -4,6 +4,7 @@ export function config() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const env=process.env;
   return {
+    realtime: env.BOLNA_REALTIME_ID?.trim() || (existsSync('.realtime-id') ? readFileSync('.realtime-id','utf8').trim() : ''),
     vobizId: env.VOBIZ_AUTH_ID?.trim(),
     vobizToken: env.VOBIZ_AUTH_TOKEN?.trim(),
     alt: env.BOLNA_ALT_ID?.trim() || (existsSync('.alternate-id') ? readFileSync('.alternate-id','utf8').trim() : ''),

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { health } from './health.mjs';
 import { config, isId, bolna } from './bolna.mjs';
-import { callBody, indianNumber } from './agent.mjs';
+import { callBody, indianNumber, liveVoices } from './agent.mjs';
 
 export function render() {
   const read = (name,encoding='utf8')=>readFileSync(new URL(name,import.meta.url),encoding);
@@ -12,8 +12,11 @@ export function render() {
     .replace('/* script */',()=>read('agent.mjs').replace(/^export /gm,'')+'\n'+read('ui.js'))
     .replace('AUDIO_DATA',()=>read('sample-call.mp3','base64'));
 }
+function voiceIds(settings) {
+  return {priya:settings.id,kavya:settings.alt,marin:settings.realtime};
+}
 export function mode(settings) {
-  if (!settings.key || !isId(settings.id)) return 'demo';
+  if (!settings.key || !Object.values(voiceIds(settings)).some(isId)) return 'demo';
   if (settings.from && indianNumber(settings.from)!==settings.from) return 'demo';
   if (settings.business && settings.from) return 'business';
   if (settings.test && indianNumber(settings.test)===settings.test) return 'test';
@@ -32,6 +35,8 @@ export function report(data) {
 }
 export function server(settings,api=bolna,check=health,now=Date.now) {
   const html=render().replace('<html lang="en">','<html lang="en" data-server="yes">'), session=randomUUID(), currentMode=mode(settings);
+  const ids=voiceIds(settings);
+  const voices=Object.keys(ids).filter(name=>isId(ids[name]));
   const attempts=new Map();
   let active=null, last=null, locked=false, ticket=randomUUID();
   return createServer(async (req,res)=>{
@@ -60,7 +65,7 @@ export function server(settings,api=bolna,check=health,now=Date.now) {
     if (req.method==='GET' && req.url==='/') return send(200,html);
     if (req.headers['x-poochho']!=='1') return fail(403,'Open the local app.');
     if (req.method==='GET' && req.url==='/config')
-      return send(200,{mode:currentMode,alternate:isId(settings.alt),session,ticket,active:active?.id,previous:last?.id});
+      return send(200,{mode:currentMode,voices,session,ticket,active:active?.id,previous:last?.id});
     if (req.headers['x-session']!==session) return fail(403,'Reload this page.');
     if (req.method==='GET' && req.url==='/health') {
       try {return send(200,await check(settings));}
@@ -89,9 +94,9 @@ export function server(settings,api=bolna,check=health,now=Date.now) {
         if (raw.length>5000) return fail(413,'Request too large.');
       }
       input=JSON.parse(raw);
-      const id=input.alternate===true ? settings.alt : settings.id;
-      if (!isId(id)) return fail(400,'Selected voice is not configured.');
-      body=callBody(input.draft,id,settings.from);
+      const voice=input.voice ?? (input.alternate===true ? 'kavya' : 'priya');
+      if (!voices.includes(voice)) return fail(400,'Selected voice is not configured.');
+      body=callBody(input.draft,ids[voice],settings.from,liveVoices[voice]);
     } catch(e) { return fail(400,e instanceof SyntaxError?'Invalid JSON.':e.message); }
     const to=body.recipient_phone_number;
     if (currentMode==='test' && to!==settings.test) return fail(403,'Test mode only allows your verified TEST_NUMBER.');

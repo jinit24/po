@@ -12,7 +12,7 @@ function action(label,fn,cls='link'){
   return btn;
 }
 const modal=el('modal'), content=el('content');
-let alternate=false;
+let voice='priya';
 let kind='jain',lang=2, edits={}, cfg={mode:'demo'}, pending=false, callId, timer, lastResult;
 const topic=()=>presets[kind];
 const questions=()=>edits[kind]??topic().questions[lang];
@@ -59,7 +59,7 @@ function paint(){
     }
     el('questions').append(line); fit(field);
   });
-  el('add').disabled=list.length>=6;
+  el('add').disabled=list.length>=8;
   preview();
 }
 for(const [id,preset] of Object.entries(presets)){
@@ -90,12 +90,20 @@ modal.onclick=e=>{if(e.target===modal && (e.clientX<modal.offsetLeft || e.client
 function explain(text){content.append(make('p',text));}
 function section(text){content.append(make('strong',text));}
 function chooseVoice(value){
-  alternate=value;
-  el('priya').setAttribute('aria-pressed',!value);
-  el('kavya').setAttribute('aria-pressed',value);
+  voice=value;
+  for(const b of el('voiceOptions').children)b.setAttribute('aria-pressed',b.id===value);
+  el('voiceInfo').textContent=value==='marin'?'OpenAI Realtime · Speech to speech':'Sarvam · Bulbul v3';
 }
-el('priya').onclick=()=>chooseVoice(false);
-el('kavya').onclick=()=>chooseVoice(true);
+function configureVoices(){
+  const options=cfg.voices ?? [];
+  for(const value of options){
+    const btn=action(liveVoices[value],()=>chooseVoice(value),'');
+    btn.id=value;
+    el('voiceOptions').append(btn);
+  }
+  if(options.length)chooseVoice(options[0]);
+  el('voiceChoice').hidden=!options.length || cfg.mode==='demo';
+}
 function setup(){
   openBox('Call setup');
   if(cfg.session){
@@ -117,6 +125,7 @@ function setup(){
   link.href='https://platform.bolna.ai/';link.target='_blank';link.rel='noopener noreferrer';content.append(link);
   section('Call from this app');
   explain('Use the full project and Node.js 22.13 or later. Copy .env.example to .env, set your private Bolna key and TEST_NUMBER, then run node setup.mjs once and node app.mjs. Open the local address printed there.');
+  explain('To compare speech to speech, run node setup.mjs --realtime once, restart and select Marin. It uses OpenAI Realtime through Bolna. Verify pricing before dialing.');
   explain('Business calls require an approved Indian Vobiz line, the right permissions and a funded account. Set BOLNA_FROM and ALLOW_BUSINESS_CALLS=yes, then restart. See README.md for details.');
   explain('Your provider may retain audio, transcripts and call details. Check consent and automated calling rules before dialing. Calls can cost money.');
   explain('Edited questions stay as typed when switching languages. The voice agent is instructed to translate them. Reset template restores the translated examples.');
@@ -142,7 +151,7 @@ function showScript(){
   openBox('Your call script');
   explain('Paste these into the matching fields in Bolna. Review the questions and test the agent on your own phone first.');
   copyBlock('Welcome message',greeting(d.kind,d.lang),3);
-  copyBlock('System prompt',plainPrompt(d),10);
+  copyBlock('System prompt',plainPrompt(d,voice==='marin'),10);
 }
 el('script').onclick=showScript;
 function review(){
@@ -171,7 +180,7 @@ function review(){
     content.append(action('View & copy script',showScript,'primary'),action('Set up live calls',setup,'primary'));
     return;
   }
-  if (cfg.alternate)explain('Voice · '+(alternate?'Kavya':'Priya'));
+  explain('Voice · '+liveVoices[voice]+(voice==='marin'?' (OpenAI Realtime)':' (Sarvam)'));
   const confirm=make('input');confirm.type='checkbox';
   const label=make('label');
   label.append(confirm,'I have permission to place this AI call and meet applicable calling and recording rules. I accept provider charges.');
@@ -180,7 +189,7 @@ function review(){
     pending=true;send.disabled=true;
     sync();showStatus();
     try {
-      const result=await api('/dial',{draft:d,alternate,ticket:cfg.ticket,confirm:to,consent:true});
+      const result=await api('/dial',{draft:d,voice,ticket:cfg.ticket,confirm:to,consent:true});
       cfg.ticket=result.ticket;
       callId=result.id;
       lastResult={id:callId,status:'queued'};
@@ -207,7 +216,6 @@ async function api(path,data){
 }
 function sync(){
   const mode=cfg.mode;
-  el('voiceChoice').hidden=!cfg.alternate || mode==='demo';
   el('mode').textContent=({demo:'Preview mode',test:'Test calls only',business:'Business calls on'})[mode];
   el('mode').classList.toggle('on',mode!=='demo');
   el('note').textContent=({demo:'Preview only. Automated calling is off.',test:'Live test · Only your configured number can be called.',business:'Live calling · You’ll confirm the number before dialing.'})[mode];
@@ -250,6 +258,7 @@ async function init(){
       if(callId)poll();
     }catch{cfg={mode:'demo'};}
   }
+  configureVoices();
   sync();
 }
 const audio=el('audio'),play=el('play'),seek=el('seek');
@@ -259,12 +268,17 @@ play.onclick=async()=>{
 };
 for(const event of ['play','pause','ended'])audio.addEventListener(event,()=>{
   play.classList.toggle('pause',!audio.paused);
-  play.setAttribute('aria-label',audio.paused?'Play English sample':'Pause English sample');
+  play.setAttribute('aria-label',audio.paused?'Play bilingual sample':'Pause bilingual sample');
 });
-audio.ontimeupdate=()=>{
+function showTime(){
+  if (Number.isFinite(audio.duration))seek.max=audio.duration;
   seek.value=audio.currentTime;
-  el('seconds').textContent='0:'+String(Math.floor(audio.currentTime || 37)).padStart(2,'0');
-};
+  const seconds=audio.currentTime>0?Math.floor(audio.currentTime):Math.round(Number(seek.max));
+  el('seconds').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+audio.onloadedmetadata=showTime;
+audio.ontimeupdate=showTime;
+showTime();
 seek.oninput=()=>{audio.currentTime=Number(seek.value);};
 el('waves').setAttribute('d',Array.from({length:17},(_,i)=>{
   const h=[1,4,8,3,13,23,9,16,31,23,9,14,7,4,8,3,1][i];
